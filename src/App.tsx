@@ -10,8 +10,6 @@ const fmt=(v:number,d=0)=>new Intl.NumberFormat("fr-FR",{maximumFractionDigits:d
 export default function App(){
  const [lang,setLang]=useState<"ar"|"fr">("ar");
  const [flour,setFlour]=useState(4);
- const [ball,setBall]=useState(250);
- const [tray,setTray]=useState(1500);
  const [recipe,setRecipe]=useState<Recipe>(starter);
  const [saved,setSaved]=useState<Recipe[]>(readSaved);
  const [recipeName,setRecipeName]=useState("الوصفة الأساسية");
@@ -24,8 +22,8 @@ export default function App(){
  const scale=flour/4;
  const amounts={water:recipe.water*scale,oil:recipe.oil*scale,trayOil:recipe.trayOil*scale,salt:recipe.salt*scale,sugar:recipe.sugar*scale,yeast:recipe.yeast*scale};
  const dough=flour*1000+amounts.water+amounts.oil*0.92+amounts.salt+amounts.sugar+amounts.yeast;
- const balls=ball>0?Math.floor(dough/ball):0;
- const trays=tray>0?Math.floor(dough/tray):0;
+ const balls=recipe.ball>0?Math.floor(dough/recipe.ball):0;
+ const trays=recipe.tray>0?Math.floor(dough/recipe.tray):0;
  const ingredients=[
   {key:"water",label:t("الماء","Eau"),value:amounts.water,unit:"ml"},
   {key:"oil",label:t("زيت داخل العجين","Huile dans la pâte"),value:amounts.oil,unit:"ml"},
@@ -37,10 +35,10 @@ export default function App(){
  function change(k:keyof Omit<Recipe,"id"|"name">,v:number){setRecipe(r=>({...r,[k]:Math.max(0,v)}))}
  function notify(message:string){setNotice(message);window.setTimeout(()=>setNotice(""),2200)}
  function downloadJson(data:unknown,fileName:string){const blob=new Blob([JSON.stringify(data,null,2)],{type:"application/json;charset=utf-8"});const url=URL.createObjectURL(blob);const a=document.createElement("a");a.href=url;a.download=fileName;document.body.appendChild(a);a.click();a.remove();URL.revokeObjectURL(url)}
- function save(){const name=recipeName.trim()||t("وصفة جديدة","Nouvelle recette");const current={...recipe,ball,tray};if(editingId){const item={...current,id:editingId,name};setSaved(s=>s.map(r=>r.id===editingId?item:r));setRecipe(item);setEditingId(null);notify(t("تم تحديث الوصفة المحفوظة","Recette mise à jour"));return}const item={...current,id:crypto.randomUUID(),name};setSaved(s=>[...s,item]);setRecipe(item);notify(t("تم حفظ الوصفة على هذا الجهاز","Recette enregistrée sur cet appareil"))}
- function load(r:Recipe){setRecipe(r);setBall(r.ball);setTray(r.tray);setRecipeName(r.name);setEditingId(r.id);notify(t("تم تحميل الوصفة للتعديل","Recette chargée pour modification"))}
- function remove(id:string){setSaved(s=>s.filter(x=>x.id!==id));if(editingId===id){setEditingId(null);setRecipe(starter);setBall(starter.ball);setTray(starter.tray);setRecipeName(starter.name)}}
- function reset(){setRecipe(starter);setBall(starter.ball);setTray(starter.tray);setRecipeName(starter.name);setEditingId(null)}
+ function save(){const name=recipeName.trim()||t("وصفة جديدة","Nouvelle recette");const current=recipe;if(editingId){const item={...current,id:editingId,name};setSaved(s=>s.map(r=>r.id===editingId?item:r));setRecipe(item);setEditingId(null);notify(t("تم تحديث الوصفة المحفوظة","Recette mise à jour"));return}const item={...current,id:crypto.randomUUID(),name};setSaved(s=>[...s,item]);setRecipe(item);notify(t("تم حفظ الوصفة على هذا الجهاز","Recette enregistrée sur cet appareil"))}
+ function load(r:Recipe){setRecipe(normalizeRecipe(r as unknown as Record<string,unknown>));setRecipeName(r.name);setEditingId(r.id);notify(t("تم تحميل الوصفة للتعديل","Recette chargée pour modification"))}
+ function remove(id:string){setSaved(s=>s.filter(x=>x.id!==id));if(editingId===id){setEditingId(null);setRecipe(starter);setRecipeName(starter.name)}}
+ function reset(){setRecipe(starter);setRecipeName(starter.name);setEditingId(null)}
  function isRecipe(value:unknown):value is Recipe {
   if(!value||typeof value!=="object")return false;
   const r=value as Record<string,unknown>;
@@ -87,9 +85,9 @@ export default function App(){
   </section>
   <section className="panel">
    <div className="section-head"><div><span className="step">03</span><h2>{t("نتائج الإنتاج","Résultats de production")}</h2></div><span className="live-dot">{t("مباشر","LIVE")}</span></div>
-   <div className="stats"><div className="stat featured"><span>{t("وزن العجين التقريبي","Poids estimé de pâte")}</span><strong>{fmt(dough/1000,2)} <small>kg</small></strong><em>{fmt(dough,0)} g</em></div><div className="stat"><span>{t("عدد كريات العجين","Nombre de pâtons")}</span><strong>{fmt(balls)}</strong><em>{t("وزن الكرية","Poids par pâton")} {fmt(ball)} g</em></div><div className="stat"><span>{t("عدد الصواني","Nombre de plaques")}</span><strong>{fmt(trays)}</strong><em>{t("وزن العجين للصينية","Pâte par plaque")} {fmt(tray)} g</em></div></div>
-   <div className="inputs-row"><label>{t("وزن الكرية (غ)","Poids d’un pâton (g)")}<input type="number" min="1" value={ball} onChange={e=>setBall(Math.max(1,n(+e.target.value)))}/></label><label>{t("وزن العجين للصينية (غ)","Pâte par plaque (g)")}<input type="number" min="1" value={tray} onChange={e=>setTray(Math.max(1,n(+e.target.value)))}/></label></div>
-   <div className="remainder"><span>{t("المتبقي بعد تقسيم الكريات","Reste après division en pâtons")}</span><b>{fmt(dough-balls*ball)} g</b><span>{t("المتبقي بعد تقسيم الصواني","Reste après division en plaques")}</span><b>{fmt(dough-trays*tray)} g</b></div>
+   <div className="stats"><div className="stat featured"><span>{t("وزن العجين التقريبي","Poids estimé de pâte")}</span><strong>{fmt(dough/1000,2)} <small>kg</small></strong><em>{fmt(dough,0)} g</em></div><div className="stat"><span>{t("عدد كريات العجين","Nombre de pâtons")}</span><strong>{fmt(balls)}</strong><em>{t("وزن الكرية","Poids par pâton")} {fmt(recipe.ball)} g</em></div><div className="stat"><span>{t("عدد الصواني","Nombre de plaques")}</span><strong>{fmt(trays)}</strong><em>{t("وزن العجين للصينية","Pâte par plaque")} {fmt(recipe.tray)} g</em></div></div>
+   <div className="inputs-row"><label>{t("وزن الكرية (غ)","Poids d’un pâton (g)")}<input type="number" min="1" value={recipe.ball} onChange={e=>setRecipe(r=>({...r,ball:Math.max(1,n(+e.target.value))}))}/></label><label>{t("وزن العجين للصينية (غ)","Pâte par plaque (g)")}<input type="number" min="1" value={recipe.tray} onChange={e=>setRecipe(r=>({...r,tray:Math.max(1,n(+e.target.value))}))}/></label></div>
+   <div className="remainder"><span>{t("المتبقي بعد تقسيم الكريات","Reste après division en pâtons")}</span><b>{fmt(dough-balls*recipe.ball)} g</b><span>{t("المتبقي بعد تقسيم الصواني","Reste après division en plaques")}</span><b>{fmt(dough-trays*recipe.tray)} g</b></div>
   </section>
   <section className="panel">
    <div className="section-head"><div><span className="step">04</span><h2>{t("حفظ وإدارة الوصفات","Enregistrer les recettes")}</h2></div></div>
