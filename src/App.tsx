@@ -40,6 +40,34 @@ export default function App(){
  function load(r:Recipe){setRecipe(r);setRecipeName(r.name);setEditingId(r.id);notify(t("تم تحميل الوصفة للتعديل","Recette chargée pour modification"))}
  function remove(id:string){setSaved(s=>s.filter(x=>x.id!==id));if(editingId===id){setEditingId(null);setRecipe(starter);setRecipeName(starter.name)}}
  function reset(){setRecipe(starter);setRecipeName(starter.name);setEditingId(null)}
+ function isRecipe(value:unknown):value is Recipe {
+  if(!value||typeof value!=="object")return false;
+  const r=value as Record<string,unknown>;
+  return typeof r.id==="string"&&r.id.length>0&&typeof r.name==="string"&&
+   ["water","oil","trayOil","salt","sugar","yeast"].every(k=>typeof r[k]==="number"&&Number.isFinite(r[k])&&(r[k] as number)>=0);
+ }
+ async function importJson(file?:File){
+  if(!file)return;
+  try{
+   const parsed:unknown=JSON.parse(await file.text());
+   let incoming:unknown[];
+   if(isRecipe(parsed))incoming=[parsed];
+   else if(parsed&&typeof parsed==="object"&&(parsed as Record<string,unknown>).app==="OBNAR PIZZA"&&Array.isArray((parsed as Record<string,unknown>).recipes))incoming=(parsed as {recipes:unknown[]}).recipes;
+   else throw new Error("format");
+   if(!incoming.length||!incoming.every(isRecipe))throw new Error("recipes");
+   setSaved(current=>{
+    const merged=[...current];
+    for(const item of incoming as Recipe[]){
+     const index=merged.findIndex(r=>r.id===item.id);
+     if(index>=0)merged[index]=item;else merged.push(item);
+    }
+    return merged;
+   });
+   notify(t("تم استيراد الوصفات بنجاح","Recettes importées avec succès"));
+  }catch{
+   notify(t("ملف غير صالح أو لا يحتوي على وصفات OBNAR PIZZA","Fichier invalide ou sans recettes OBNAR PIZZA"));
+  }
+ }
 
  return <main className="app-shell">
   <header className="topbar"><div className="brand"><div className="brand-mark">O</div><div><div className="brand-name">OBNAR <span>PIZZA</span></div><div className="brand-sub">{t("حاسبة وصفات العجين","PIZZA DOUGH CALCULATOR")}</div></div></div><button className="lang" onClick={()=>setLang(ar?"fr":"ar")}>{ar?"FR":"عربي"} <span>↔</span></button></header>
@@ -63,7 +91,7 @@ export default function App(){
   <section className="panel">
    <div className="section-head"><div><span className="step">04</span><h2>{t("حفظ وإدارة الوصفات","Enregistrer les recettes")}</h2></div></div>
    <div className="save-row"><input value={recipeName} onChange={e=>setRecipeName(e.target.value)} placeholder={t("اسم الوصفة","Nom de la recette")}/><button className="gold-button" onClick={save}>{editingId?t("تحديث الوصفة","Mettre à jour"):t("حفظ الوصفة","Enregistrer")}</button>{editingId&&<button className="text-button" onClick={reset}>{t("إلغاء التعديل","Annuler")}</button>}</div>
-   <div className="export-row"><button className="text-button export-button" onClick={()=>saved.length&&downloadJson({app:"OBNAR PIZZA",version:1,exportedAt:new Date().toISOString(),recipes:saved},"obnar-pizza-recipes.json")} disabled={!saved.length}>{t("تنزيل جميع الوصفات","Télécharger toutes les recettes")} ↓</button></div>
+   <div className="export-row"><button className="text-button export-button" onClick={()=>saved.length&&downloadJson({app:"OBNAR PIZZA",version:1,exportedAt:new Date().toISOString(),recipes:saved},"obnar-pizza-recipes.json")} disabled={!saved.length}>{t("تنزيل جميع الوصفات","Télécharger toutes les recettes")} ↓</button><label className="text-button export-button import-button">{t("استيراد ملف JSON","Importer un fichier JSON")} ↑<input type="file" accept=".json,application/json" onChange={e=>{void importJson(e.target.files?.[0]);e.currentTarget.value=""}}/></label></div>
    {saved.length>0?<div className="saved-list">{saved.map(r=><div className="saved-item" key={r.id}><button className="saved-name" onClick={()=>load(r)}><strong>{r.name}</strong><small>{t("ماء","Eau")} {r.water} ml · {t("خميرة","Levure")} {r.yeast} g</small></button><button className="download-one" aria-label={t("تنزيل الوصفة","Télécharger la recette")} onClick={()=>downloadJson(r,`obnar-${r.id}.json`)}>↓</button><button className="delete" aria-label="حذف" onClick={()=>remove(r.id)}>×</button></div>)}</div>:<p className="empty">{t("لا توجد وصفات محفوظة بعد.","Aucune recette enregistrée.")}</p>}
   </section>
   <footer><span>OBNAR PIZZA</span><span>{t("أداة حساب محلية — لا تحتاج إلى حساب","Calcul local — sans compte")}</span></footer>
