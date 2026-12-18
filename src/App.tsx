@@ -39,7 +39,7 @@ export default function App(){
  function downloadJson(data:unknown,fileName:string){const blob=new Blob([JSON.stringify(data,null,2)],{type:"application/json;charset=utf-8"});const url=URL.createObjectURL(blob);const a=document.createElement("a");a.href=url;a.download=fileName;document.body.appendChild(a);a.click();a.remove();URL.revokeObjectURL(url)}
  function save(){const name=recipeName.trim()||t("وصفة جديدة","Nouvelle recette");const current={...recipe,ball,tray};if(editingId){const item={...current,id:editingId,name};setSaved(s=>s.map(r=>r.id===editingId?item:r));setRecipe(item);setEditingId(null);notify(t("تم تحديث الوصفة المحفوظة","Recette mise à jour"));return}const item={...current,id:crypto.randomUUID(),name};setSaved(s=>[...s,item]);setRecipe(item);notify(t("تم حفظ الوصفة على هذا الجهاز","Recette enregistrée sur cet appareil"))}
  function load(r:Recipe){setRecipe(r);setBall(r.ball);setTray(r.tray);setRecipeName(r.name);setEditingId(r.id);notify(t("تم تحميل الوصفة للتعديل","Recette chargée pour modification"))}
- function remove(id:string){setSaved(s=>s.filter(x=>x.id!==id));if(editingId===id){setEditingId(null);setRecipe(starter);setRecipeName(starter.name)}}
+ function remove(id:string){setSaved(s=>s.filter(x=>x.id!==id));if(editingId===id){setEditingId(null);setRecipe(starter);setBall(starter.ball);setTray(starter.tray);setRecipeName(starter.name)}}
  function reset(){setRecipe(starter);setBall(starter.ball);setTray(starter.tray);setRecipeName(starter.name);setEditingId(null)}
  function isRecipe(value:unknown):value is Recipe {
   if(!value||typeof value!=="object")return false;
