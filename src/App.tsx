@@ -1,9 +1,10 @@
 import { useEffect, useState } from "react";
 
-type Recipe = { id:string; name:string; water:number; oil:number; trayOil:number; salt:number; sugar:number; yeast:number };
-const starter:Recipe={id:"classic",name:"الوصفة الأساسية",water:2000,oil:800,trayOil:200,salt:80,sugar:70,yeast:44};
+type Recipe = { id:string; name:string; water:number; oil:number; trayOil:number; salt:number; sugar:number; yeast:number; ball:number; tray:number };
+const starter:Recipe={id:"classic",name:"الوصفة الأساسية",water:2000,oil:800,trayOil:200,salt:80,sugar:70,yeast:44,ball:250,tray:1500};
 const savedKey="obnar-pizza-recipes-v1";
-const readSaved=():Recipe[]=>{try{return JSON.parse(localStorage.getItem(savedKey)||"[]")}catch{return []}};
+const normalizeRecipe=(value:Record<string,unknown>):Recipe=>({...value,ball:typeof value.ball==="number"&&Number.isFinite(value.ball)&&value.ball>0?value.ball:250,tray:typeof value.tray==="number"&&Number.isFinite(value.tray)&&value.tray>0?value.tray:1500}) as Recipe;
+const readSaved=():Recipe[]=>{try{const data:unknown=JSON.parse(localStorage.getItem(savedKey)||"[]");return Array.isArray(data)?data.filter(x=>x&&typeof x==="object").map(x=>normalizeRecipe(x as Record<string,unknown>)):[]}catch{return []}};
 const n=(v:number)=>Number.isFinite(v)?v:0;
 const fmt=(v:number,d=0)=>new Intl.NumberFormat("fr-FR",{maximumFractionDigits:d}).format(v);
 export default function App(){
@@ -36,15 +37,16 @@ export default function App(){
  function change(k:keyof Omit<Recipe,"id"|"name">,v:number){setRecipe(r=>({...r,[k]:Math.max(0,v)}))}
  function notify(message:string){setNotice(message);window.setTimeout(()=>setNotice(""),2200)}
  function downloadJson(data:unknown,fileName:string){const blob=new Blob([JSON.stringify(data,null,2)],{type:"application/json;charset=utf-8"});const url=URL.createObjectURL(blob);const a=document.createElement("a");a.href=url;a.download=fileName;document.body.appendChild(a);a.click();a.remove();URL.revokeObjectURL(url)}
- function save(){const name=recipeName.trim()||t("وصفة جديدة","Nouvelle recette");if(editingId){const item={...recipe,id:editingId,name};setSaved(s=>s.map(r=>r.id===editingId?item:r));setRecipe(item);setEditingId(null);notify(t("تم تحديث الوصفة المحفوظة","Recette mise à jour"));return}const item={...recipe,id:crypto.randomUUID(),name};setSaved(s=>[...s,item]);setRecipe(item);notify(t("تم حفظ الوصفة على هذا الجهاز","Recette enregistrée sur cet appareil"))}
- function load(r:Recipe){setRecipe(r);setRecipeName(r.name);setEditingId(r.id);notify(t("تم تحميل الوصفة للتعديل","Recette chargée pour modification"))}
+ function save(){const name=recipeName.trim()||t("وصفة جديدة","Nouvelle recette");const current={...recipe,ball,tray};if(editingId){const item={...current,id:editingId,name};setSaved(s=>s.map(r=>r.id===editingId?item:r));setRecipe(item);setEditingId(null);notify(t("تم تحديث الوصفة المحفوظة","Recette mise à jour"));return}const item={...current,id:crypto.randomUUID(),name};setSaved(s=>[...s,item]);setRecipe(item);notify(t("تم حفظ الوصفة على هذا الجهاز","Recette enregistrée sur cet appareil"))}
+ function load(r:Recipe){setRecipe(r);setBall(r.ball);setTray(r.tray);setRecipeName(r.name);setEditingId(r.id);notify(t("تم تحميل الوصفة للتعديل","Recette chargée pour modification"))}
  function remove(id:string){setSaved(s=>s.filter(x=>x.id!==id));if(editingId===id){setEditingId(null);setRecipe(starter);setRecipeName(starter.name)}}
- function reset(){setRecipe(starter);setRecipeName(starter.name);setEditingId(null)}
+ function reset(){setRecipe(starter);setBall(starter.ball);setTray(starter.tray);setRecipeName(starter.name);setEditingId(null)}
  function isRecipe(value:unknown):value is Recipe {
   if(!value||typeof value!=="object")return false;
   const r=value as Record<string,unknown>;
   return typeof r.id==="string"&&r.id.length>0&&typeof r.name==="string"&&
-   ["water","oil","trayOil","salt","sugar","yeast"].every(k=>typeof r[k]==="number"&&Number.isFinite(r[k])&&(r[k] as number)>=0);
+   ["water","oil","trayOil","salt","sugar","yeast"].every(k=>typeof r[k]==="number"&&Number.isFinite(r[k])&&(r[k] as number)>=0)&&
+   ["ball","tray"].every(k=>r[k]===undefined||(typeof r[k]==="number"&&Number.isFinite(r[k])&&(r[k] as number)>0));
  }
  async function importJson(file?:File){
   if(!file)return;
@@ -55,9 +57,10 @@ export default function App(){
    else if(parsed&&typeof parsed==="object"&&(parsed as Record<string,unknown>).app==="OBNAR PIZZA"&&Array.isArray((parsed as Record<string,unknown>).recipes))incoming=(parsed as {recipes:unknown[]}).recipes;
    else throw new Error("format");
    if(!incoming.length||!incoming.every(isRecipe))throw new Error("recipes");
+   const normalized=(incoming as Recipe[]).map(item=>normalizeRecipe(item as unknown as Record<string,unknown>));
    setSaved(current=>{
     const merged=[...current];
-    for(const item of incoming as Recipe[]){
+    for(const item of normalized){
      const index=merged.findIndex(r=>r.id===item.id);
      if(index>=0)merged[index]=item;else merged.push(item);
     }
