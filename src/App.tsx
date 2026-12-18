@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useState } from "react";
 
 type Recipe = { id:string; name:string; water:number; oil:number; trayOil:number; salt:number; sugar:number; yeast:number };
 const starter:Recipe={id:"classic",name:"الوصفة الأساسية",water:2000,oil:800,trayOil:200,salt:80,sugar:70,yeast:44};
@@ -39,7 +39,7 @@ export default function App(){
  function reset(){setRecipe(starter);setRecipeName(starter.name)}
  return <main className="app-shell">
   <header className="topbar"><div className="brand"><div className="brand-mark">O</div><div><div className="brand-name">OBNAR <span>PIZZA</span></div><div className="brand-sub">{t("حاسبة وصفات العجين","PIZZA DOUGH CALCULATOR")}</div></div></div><button className="lang" onClick={()=>setLang(ar?"fr":"ar")}>{ar?"FR":"عربي"} <span>↔</span></button></header>
-  <section className="hero"><div className="eyebrow">{t("إدارة الوصفة والإنتاج","RECIPE & PRODUCTION")}</div><h1>{t("احسب عجينتك بدقة.","Calculez votre pâte avec précision.","")}</h1><p>{t("غيّر كمية الفرينة واحصل فورًا على المقادير وعدد الكريات والصواني.","Ajustez la farine et obtenez instantanément les ingrédients, pâtons et plaques.")}</p></section>
+  <section className="hero"><div className="eyebrow">{t("إدارة الوصفة والإنتاج","RECIPE & PRODUCTION")}</div><h1>{t("احسب عجينتك بدقة.","Calculez votre pâte avec précision.")}</h1><p>{t("غيّر كمية الفرينة واحصل فورًا على المقادير وعدد الكريات والصواني.","Ajustez la farine et obtenez instantanément les ingrédients, pâtons et plaques.")}</p></section>
   <section className="panel main-panel">
    <div className="section-head"><div><span className="step">01</span><h2>{t("كمية الفرينة","Quantité de farine")}</h2></div><span className="unit-pill">KG</span></div>
    <div className="flour-control"><button aria-label="إنقاص" onClick={()=>setFlour(v=>Math.max(.1,Math.round((v-.5)*10)/10))}>−</button><label><input type="number" min="0.1" step="0.1" value={flour} onChange={e=>setFlour(Math.max(.1,n(+e.target.value)))}/><small>{t("كيلوغرام فرينة","kg de farine")}</small></label><button aria-label="زيادة" onClick={()=>setFlour(v=>Math.round((v+.5)*10)/10)}>＋</button></div>
