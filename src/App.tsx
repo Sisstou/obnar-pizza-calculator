@@ -15,6 +15,7 @@ export default function App(){
  const [saved,setSaved]=useState<Recipe[]>(readSaved);
  const [recipeName,setRecipeName]=useState("الوصفة الأساسية");
  const [notice,setNotice]=useState("");
+ const [editingId,setEditingId]=useState<string|null>(null);
  const ar=lang==="ar";
  const t=(a:string,f:string)=>ar?a:f;
  useEffect(()=>{document.documentElement.lang=lang;document.documentElement.dir=ar?"rtl":"ltr"},[lang,ar]);
@@ -33,10 +34,13 @@ export default function App(){
   {key:"yeast",label:t("الخميرة الجافة","Levure sèche"),value:amounts.yeast,unit:"g"}
  ];
  function change(k:keyof Omit<Recipe,"id"|"name">,v:number){setRecipe(r=>({...r,[k]:Math.max(0,v)}))}
- function save(){const item={...recipe,id:crypto.randomUUID(),name:recipeName.trim()||t("وصفة جديدة","Nouvelle recette")};setSaved(s=>[...s,item]);setRecipe(item);setNotice(t("تم حفظ الوصفة على هذا الجهاز","Recette enregistrée sur cet appareil"));setTimeout(()=>setNotice(""),2500)}
- function load(r:Recipe){setRecipe(r);setRecipeName(r.name);setNotice(t("تم تحميل الوصفة","Recette chargée"));setTimeout(()=>setNotice(""),1800)}
- function remove(id:string){setSaved(s=>s.filter(x=>x.id!==id))}
- function reset(){setRecipe(starter);setRecipeName(starter.name)}
+ function notify(message:string){setNotice(message);window.setTimeout(()=>setNotice(""),2200)}
+ function downloadJson(data:unknown,fileName:string){const blob=new Blob([JSON.stringify(data,null,2)],{type:"application/json;charset=utf-8"});const url=URL.createObjectURL(blob);const a=document.createElement("a");a.href=url;a.download=fileName;document.body.appendChild(a);a.click();a.remove();URL.revokeObjectURL(url)}
+ function save(){const name=recipeName.trim()||t("وصفة جديدة","Nouvelle recette");if(editingId){const item={...recipe,id:editingId,name};setSaved(s=>s.map(r=>r.id===editingId?item:r));setRecipe(item);setEditingId(null);notify(t("تم تحديث الوصفة المحفوظة","Recette mise à jour"));return}const item={...recipe,id:crypto.randomUUID(),name};setSaved(s=>[...s,item]);setRecipe(item);notify(t("تم حفظ الوصفة على هذا الجهاز","Recette enregistrée sur cet appareil"))}
+ function load(r:Recipe){setRecipe(r);setRecipeName(r.name);setEditingId(r.id);notify(t("تم تحميل الوصفة للتعديل","Recette chargée pour modification"))}
+ function remove(id:string){setSaved(s=>s.filter(x=>x.id!==id));if(editingId===id){setEditingId(null);setRecipe(starter);setRecipeName(starter.name)}}
+ function reset(){setRecipe(starter);setRecipeName(starter.name);setEditingId(null)}
+
  return <main className="app-shell">
   <header className="topbar"><div className="brand"><div className="brand-mark">O</div><div><div className="brand-name">OBNAR <span>PIZZA</span></div><div className="brand-sub">{t("حاسبة وصفات العجين","PIZZA DOUGH CALCULATOR")}</div></div></div><button className="lang" onClick={()=>setLang(ar?"fr":"ar")}>{ar?"FR":"عربي"} <span>↔</span></button></header>
   <section className="hero"><div className="eyebrow">{t("إدارة الوصفة والإنتاج","RECIPE & PRODUCTION")}</div><h1>{t("احسب عجينتك بدقة.","Calculez votre pâte avec précision.")}</h1><p>{t("غيّر كمية الفرينة واحصل فورًا على المقادير وعدد الكريات والصواني.","Ajustez la farine et obtenez instantanément les ingrédients, pâtons et plaques.")}</p></section>
@@ -58,8 +62,9 @@ export default function App(){
   </section>
   <section className="panel">
    <div className="section-head"><div><span className="step">04</span><h2>{t("حفظ وإدارة الوصفات","Enregistrer les recettes")}</h2></div></div>
-   <div className="save-row"><input value={recipeName} onChange={e=>setRecipeName(e.target.value)} placeholder={t("اسم الوصفة","Nom de la recette")}/><button className="gold-button" onClick={save}>{t("حفظ الوصفة","Enregistrer")}</button></div>
-   {saved.length>0?<div className="saved-list">{saved.map(r=><div className="saved-item" key={r.id}><button className="saved-name" onClick={()=>load(r)}><strong>{r.name}</strong><small>{t("ماء","Eau")} {r.water} ml · {t("خميرة","Levure")} {r.yeast} g</small></button><button className="delete" aria-label="حذف" onClick={()=>remove(r.id)}>×</button></div>)}</div>:<p className="empty">{t("لا توجد وصفات محفوظة بعد.","Aucune recette enregistrée.")}</p>}
+   <div className="save-row"><input value={recipeName} onChange={e=>setRecipeName(e.target.value)} placeholder={t("اسم الوصفة","Nom de la recette")}/><button className="gold-button" onClick={save}>{editingId?t("تحديث الوصفة","Mettre à jour"):t("حفظ الوصفة","Enregistrer")}</button>{editingId&&<button className="text-button" onClick={reset}>{t("إلغاء التعديل","Annuler")}</button>}</div>
+   <div className="export-row"><button className="text-button export-button" onClick={()=>saved.length&&downloadJson({app:"OBNAR PIZZA",version:1,exportedAt:new Date().toISOString(),recipes:saved},"obnar-pizza-recipes.json")} disabled={!saved.length}>{t("تنزيل جميع الوصفات","Télécharger toutes les recettes")} ↓</button></div>
+   {saved.length>0?<div className="saved-list">{saved.map(r=><div className="saved-item" key={r.id}><button className="saved-name" onClick={()=>load(r)}><strong>{r.name}</strong><small>{t("ماء","Eau")} {r.water} ml · {t("خميرة","Levure")} {r.yeast} g</small></button><button className="download-one" aria-label={t("تنزيل الوصفة","Télécharger la recette")} onClick={()=>downloadJson(r,`obnar-${r.name.replace(/[^\\p{L}\\p{N}-]+/gu,"-")}.json`)}>↓</button><button className="delete" aria-label="حذف" onClick={()=>remove(r.id)}>×</button></div>)}</div>:<p className="empty">{t("لا توجد وصفات محفوظة بعد.","Aucune recette enregistrée.")}</p>}
   </section>
   <footer><span>OBNAR PIZZA</span><span>{t("أداة حساب محلية — لا تحتاج إلى حساب","Calcul local — sans compte")}</span></footer>
   {notice&&<div className="toast">{notice}</div>}
